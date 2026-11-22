@@ -43,3 +43,23 @@ bool fillBoard(vector<vector<bool>>& used, int n, vector<Domino>& tiles) {
     }
     return false;
 }
+
+pair<bool, vector<Domino>> tileDominoes(int n, Point missing1, Point missing2) {
+    // Reject invalid inputs and cases that fail the color or square-count checks.
+    if (n < 2 || missing1.r < 0 || missing1.r >= n || missing1.c < 0 || missing1.c >= n ||
+        missing2.r < 0 || missing2.r >= n || missing2.c < 0 || missing2.c >= n ||
+        (missing1.r == missing2.r && missing1.c == missing2.c) ||
+        ((missing1.r + missing1.c) % 2 == (missing2.r + missing2.c) % 2) ||
+        (n * n - 2) % 2 != 0) {
+        return {false, {}};
+    }
+
+    vector<vector<bool>> used(n, vector<bool>(n, false));
+    // Mark the missing squares as unavailable to the search.
+    used[missing1.r][missing1.c] = true;
+    used[missing2.r][missing2.c] = true;
+
+    vector<Domino> tiles;
+    if (fillBoard(used, n, tiles)) return {true, tiles};
+    return {false, {}};
+}
