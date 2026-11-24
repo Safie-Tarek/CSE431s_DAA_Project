@@ -86,3 +86,29 @@ void displayBoard(int n, Point missing1, Point missing2, const vector<Domino>& t
         cout << '\n';
     }
 }
+
+void runCase(int n, Point missing1, Point missing2) {
+    pair<bool, vector<Domino>> result = tileDominoes(n, missing1, missing2);
+    cout << "n = " << n << ", missing (" << missing1.r << ", " << missing1.c
+         << ") and (" << missing2.r << ", " << missing2.c << ")\n";
+    if (!result.first) {
+        cout << "No tiling exists.\n\n";
+        return;
+    }
+
+    cout << "Tiling found with " << result.second.size() << " dominoes:\n";
+    for (const Domino& d : result.second) {
+        cout << "  (" << d.p1.r << ", " << d.p1.c << ") - ("
+             << d.p2.r << ", " << d.p2.c << ")\n";
+    }
+    displayBoard(n, missing1, missing2, result.second);
+    cout << '\n';
+}
+
+int main() {
+    // Small and full-size solvable cases, plus an impossible case.
+    runCase(4, {0, 0}, {3, 2});
+    runCase(8, {0, 0}, {7, 6});
+    runCase(5, {0, 0}, {2, 2});
+    return 0;
+}
