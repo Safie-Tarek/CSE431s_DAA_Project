@@ -63,3 +63,26 @@ pair<bool, vector<Domino>> tileDominoes(int n, Point missing1, Point missing2) {
     if (fillBoard(used, n, tiles)) return {true, tiles};
     return {false, {}};
 }
+
+char tileLabel(int index) {
+    if (index < 26) return 'A' + index;
+    return 'a' + index - 26;
+}
+
+void displayBoard(int n, Point missing1, Point missing2, const vector<Domino>& tiles) {
+    vector<vector<char>> board(n, vector<char>(n, '.'));
+    board[missing1.r][missing1.c] = '#';
+    board[missing2.r][missing2.c] = '#';
+
+    for (int i = 0; i < static_cast<int>(tiles.size()); ++i) {
+        char label = tileLabel(i);
+        const Domino& d = tiles[i];
+        board[d.p1.r][d.p1.c] = label;
+        board[d.p2.r][d.p2.c] = label;
+    }
+
+    for (const vector<char>& row : board) {
+        for (char cell : row) cout << cell << ' ';
+        cout << '\n';
+    }
+}
