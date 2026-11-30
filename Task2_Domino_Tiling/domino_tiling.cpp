@@ -97,10 +97,14 @@ void runCase(int n, Point missing1, Point missing2) {
     }
 
     cout << "Tiling found with " << result.second.size() << " dominoes:\n";
-    for (const Domino& d : result.second) {
-        cout << "  (" << d.p1.r << ", " << d.p1.c << ") - ("
-             << d.p2.r << ", " << d.p2.c << ")\n";
-    }
+
+    // this display all dominoes in for of two points disable it for make output more readable 
+
+    // for (const Domino& d : result.second) {
+    //     cout << "  (" << d.p1.r << ", " << d.p1.c << ") - ("
+    //          << d.p2.r << ", " << d.p2.c << ")\n";
+    // }
+
     displayBoard(n, missing1, missing2, result.second);
     cout << '\n';
 }
