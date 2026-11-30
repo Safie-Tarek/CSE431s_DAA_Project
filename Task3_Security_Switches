@@ -1,1 +1,22 @@
+// Toggling Rules:
+// 1-The Rightmost Switch (Element) can be toggled at anytime
+// 2-Toggle only one switch at a time
+// 3-the intermediate switches can only toggle when : the immediate right neighbour (Element) is ON & ALL Other Further Right Switches are OFF 
 
+
+#include <iostream>
+#include <vector>
+using namespace std;
+
+
+void on(int no_Of_Switches, vector<int>& toggle_Seq);
+
+void off(int no_Of_Switches, vector<int>& toggle_Seq);
+
+
+
+int main() {
+
+
+
+}
