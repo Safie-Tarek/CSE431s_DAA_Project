@@ -1,22 +1,69 @@
-// Toggling Rules:
-// 1-The Rightmost Switch (Element) can be toggled at anytime
-// 2-Toggle only one switch at a time
-// 3-the intermediate switches can only toggle when : the immediate right neighbour (Element) is ON & ALL Other Further Right Switches are OFF 
-
-
 #include <iostream>
 #include <vector>
 using namespace std;
 
 
-void on(int no_Of_Switches, vector<int>& toggle_Seq);
+struct Result {
+    int minMoves;
+    vector<int> toggles;
+};
 
-void off(int no_Of_Switches, vector<int>& toggle_Seq);
+
+// Recursive Function:
+void generateSequence(int n, vector<int>& toggles) {
+
+    if (n == 1) {
+        toggles.push_back(1);
+        return;
+    }
+
+    if (n % 2 != 0) {
+        toggles.push_back(n);
+    }
+
+    vector<int> smaller;
+    generateSequence(n - 1, smaller);
+
+    for (int x : smaller) {
+        toggles.push_back(x);
+        toggles.push_back(n);
+    }
+}
 
 
+
+Result turnOffSwitches(int n) {
+
+    vector<int> toggles;
+
+    // Generate the toggling sequence
+    generateSequence(n, toggles);
+
+    // Calculate minimum number of moves
+    int minMoves = toggles.size();
+
+    // Return both results
+    return {minMoves, toggles};
+}
 
 int main() {
 
+    int total_No_of_Switches;
 
+    cout << "Enter number of switches: ";
+    cin >> total_No_of_Switches;
 
+    Result answer = turnOffSwitches(total_No_of_Switches);
+
+    cout << "Minimum moves: " << answer.minMoves << endl;
+
+    cout << "Toggle sequence: ";
+
+    for (int x : answer.toggles) {
+        cout << x << " ";
+    }
+
+    cout << endl;
+
+    return 0;
 }
