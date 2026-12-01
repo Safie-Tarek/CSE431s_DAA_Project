@@ -11,7 +11,8 @@ struct Result {
 
 // Recursive Function:
 void generateSequence(int n, vector<int>& toggles) {
-
+ if (n<=0)
+     return ;
     if (n == 1) {
         toggles.push_back(1);
         return;
