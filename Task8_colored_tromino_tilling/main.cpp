@@ -115,30 +115,209 @@ vector<Tromino> tileTromino(int n, int missingRow, int missingCol) {
     return tiles;
 }
 
+// Validates that the generated trominoes satisfy all project requirements.
+bool validateTiling(int n, int missingRow, int missingCol,
+                    const vector<Tromino>& result, string& reason) {
+
+    int boardSize = 1 << n;
+
+    // Check the expected number of trominoes.
+    if (result.size() != (boardSize * boardSize - 1) / 3) {
+        reason = "Incorrect number of trominoes.";
+        return false;
+    }
+
+    // Store which tromino covers each board cell.
+    vector<vector<int>> owner(boardSize, vector<int>(boardSize, -1));
+
+    // Check each tromino.
+    for (int i = 0; i < result.size(); i++) {
+        const Tromino& tile = result[i];
+
+        if (tile.color < 0 || tile.color > 2) {
+            reason = "Invalid color.";
+            return false;
+        }
+
+        int minRow = boardSize, maxRow = -1;
+        int minCol = boardSize, maxCol = -1;
+
+        for (int j = 0; j < 3; j++) {
+            int row = tile.r[j];
+            int col = tile.c[j];
+
+            if (row < 0 || row >= boardSize ||
+                col < 0 || col >= boardSize) {
+                reason = "Cell outside the board.";
+                return false;
+            }
+
+            if (row == missingRow && col == missingCol) {
+                reason = "Missing cell was covered.";
+                return false;
+            }
+
+            if (owner[row][col] != -1) {
+                reason = "Overlapping trominoes.";
+                return false;
+            }
+
+            owner[row][col] = i;
+
+            minRow = min(minRow, row);
+            maxRow = max(maxRow, row);
+            minCol = min(minCol, col);
+            maxCol = max(maxCol, col);
+        }
+
+        // An L-shaped tromino must fit inside a 2x2 square.
+        if (maxRow - minRow != 1 || maxCol - minCol != 1) {
+            reason = "Invalid L-shaped tromino.";
+            return false;
+        }
+    }
+
+    // Check that every cell except the missing one is covered.
+    for (int row = 0; row < boardSize; row++) {
+        for (int col = 0; col < boardSize; col++) {
+            if (row == missingRow && col == missingCol)
+                continue;
+
+            if (owner[row][col] == -1) {
+                reason = "Uncovered cell.";
+                return false;
+            }
+        }
+    }
+
+    // Check that adjacent trominoes have different colors.
+    int dr[] = {1, 0};
+    int dc[] = {0, 1};
+
+    for (int row = 0; row < boardSize; row++) {
+        for (int col = 0; col < boardSize; col++) {
+
+            if (owner[row][col] == -1) continue;
+
+            for (int d = 0; d < 2; d++) {
+                int nr = row + dr[d];
+                int nc = col + dc[d];
+
+                if (nr >= boardSize || nc >= boardSize)
+                    continue;
+
+                if (owner[nr][nc] == -1)
+                    continue;
+
+                int first = owner[row][col];
+                int second = owner[nr][nc];
+
+                if (first != second &&
+                    result[first].color == result[second].color) {
+                    reason = "Adjacent trominoes have the same color.";
+                    return false;
+                }
+            }
+        }
+    }
+
+    return true;
+}
+
+// Runs all test cases and displays their results.
+void runTests() {
+
+    struct TestCase {
+        int n, missingRow, missingCol;
+        string description;
+    };
+
+    const TestCase tests[] = {
+        // Test 1: Missing cell at top-left corner.
+        {2, 0, 0, "4x4 - Top-left missing cell"},
+
+        // Test 2: Missing cell at an internal position.
+        {2, 1, 2, "4x4 - Internal missing cell"},
+
+        // Test 3: Missing cell near the center.
+        {3, 3, 4, "8x8 - Middle missing cell"},
+
+        // Test 4: Missing cell at bottom-right corner.
+        {4, 15, 15, "16x16 - Bottom-right missing cell"}
+    };
+
+    int total = sizeof(tests) / sizeof(tests[0]);
+    int passed = 0;
+
+    const char* colors[] = {"Blue", "Yellow", "Green"};
+
+    for (int i = 0; i < total; i++) {
+
+        const TestCase& test = tests[i];
+
+        int N = 1 << test.n;
+
+        vector<Tromino> result = tileTromino(
+            test.n, test.missingRow, test.missingCol
+        );
+
+        cout << "\n================================\n";
+        cout << "TEST " << i + 1 << ": " << test.description << '\n';
+        cout << "Input: n = " << test.n
+             << ", Missing = (" << test.missingRow
+             << "," << test.missingCol << ")\n";
+
+        // Print all generated trominoes.
+        cout << "\nGenerated Trominoes:\n";
+
+        for (int j = 0; j < result.size(); j++) {
+            cout << "Tromino " << j + 1 << ": ";
+
+            for (int k = 0; k < 3; k++) {
+                cout << "(" << result[j].r[k]
+                     << "," << result[j].c[k] << ") ";
+            }
+
+            cout << "-> " << colors[result[j].color] << '\n';
+        }
+
+        // Print the final colored board.
+        cout << "\nFinal Board:\n";
+
+        for (int row = 0; row < N; row++) {
+            for (int col = 0; col < N; col++) {
+
+                if (id[row][col] == -1)
+                    cout << "X ";
+                else
+                    cout << "BYG"[result[id[row][col]].color] << " ";
+            }
+
+            cout << '\n';
+        }
+
+        // Validate the generated solution.
+        string reason;
+
+        cout << "\nValidation:\n";
+
+        if (validateTiling(
+            test.n, test.missingRow, test.missingCol,
+            result, reason
+        )) {
+            cout << "PASS - All requirements satisfied.\n";
+            passed++;
+        }
+        else {
+            cout << "FAIL - " << reason << '\n';
+        }
+    }
+
+    cout << "\n================================\n";
+    cout << "Final Results: " << passed << "/" << total
+         << " Tests Passed\n";
+}
 int main() {
-    int n, mr, mc;
-    cout << "Enter n, missingRow, missingCol: ";
-    cin >> n >> mr >> mc;
-    int N = 1 << n;
-    if (n < 2 || n > 10 || mr < 0 || mc < 0 || mr >= N || mc >= N) {   // project requires n > 1
-        cout << "Invalid input\n";
-        return 1;
-    }
-
-    vector<Tromino> res = tileTromino(n, mr, mc);
-
-    // Print each tromino's cells and color
-    cout << "Trominoes: " << res.size() << "\n";
-    const char* names[3] = {"Blue", "Yellow", "Green"};
-    for (auto& t : res) {
-        for (int k = 0; k < 3; k++) cout << "(" << t.r[k] << "," << t.c[k] << ") ";
-        cout << "-> " << names[t.color] << "\n";
-    }
-
-    // Draw the board: X = missing cell, B/Y/G = tromino colors
-    for (int i = 0; i < N; i++) {
-        for (int j = 0; j < N; j++)
-            cout << (id[i][j] < 0 ? 'X' : "BYG"[res[id[i][j]].color]) << ' ';
-        cout << "\n";
-    }
+    runTests();
+    return 0;
 }
