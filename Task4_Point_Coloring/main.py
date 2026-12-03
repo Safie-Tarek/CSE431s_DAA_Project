@@ -1,24 +1,46 @@
-"""Color points so every occupied row and column is nearly balanced."""
+"""Color points so every occupied row and column is nearly balanced.
 
-from collections import defaultdict
+Technique: iterative improvement.  Start from a cheap greedy coloring, then
+repeatedly repair one unbalanced line by flipping the colors along an
+alternating path until no line is unbalanced.
+"""
+
+from collections import deque
 from typing import Hashable, Sequence
 
 
 def colorPoints(n: int, points: Sequence[tuple[Hashable, Hashable]]) -> list[str]:
-    """Return one ``B``/``W`` color per point with discrepancy at most one.
+    """Return one ``"B"``/``"W"`` color per point, in input order.
 
-    Each point is an edge between its horizontal-line vertex and vertical-line
-    vertex. We add dummy edges between all odd-degree vertices, then find an
-    Euler circuit and alternate colors along it. Removing dummy edges leaves
-    every original vertex with color counts differing by at most one.
+    On every horizontal line (same y) and vertical line (same x) the numbers of
+    black and white points differ by at most one.
+
+    Model: every line is a vertex and every point ``(x, y)`` is an edge between
+    vertex "row y" and vertex "column x".  Orient an edge row -> column when the
+    point is ``B`` and column -> row when it is ``W``.  For a vertex let
+    ``d = outgoing - incoming``; a line is balanced exactly when ``|d| <= 1``.
+
+    Improvement step.  Pick a vertex ``v`` with ``|d(v)| >= 2``; say
+    ``d(v) >= 2`` (the other sign is symmetric, using incoming edges).  Follow
+    outgoing edges from ``v`` (BFS) until reaching a vertex ``w`` with
+    ``d(w) <= -1``.  Such a ``w`` always exists: the set ``R`` reachable from
+    ``v`` has no outgoing edges, so the ``d`` values in ``R`` sum to
+    ``-(edges entering R) <= 0`` while ``d(v) >= 2``.  Reversing the path
+    (flipping the color of each of its points) changes only the endpoints:
+    ``d(v) -= 2`` and ``d(w) += 2``.  Hence ``sum(d**2)`` falls by at least 4
+    per step, so the process terminates, and ``w`` never becomes newly
+    unbalanced (``d(w) + 2 <= 1``).
     """
     if not isinstance(n, int) or isinstance(n, bool) or n < 0:
         raise ValueError("n must be a non-negative integer")
     if len(points) != n:
         raise ValueError("n must equal the number of points")
 
-    normalized: list[tuple[Hashable, Hashable]] = []
-    seen_points = set()
+    # ---- validate input and number the lines -------------------------------
+    row_id: dict[Hashable, int] = {}
+    col_id: dict[Hashable, int] = {}
+    edges: list[tuple[int, int]] = []  # (row vertex, column vertex) per point
+    seen: set[tuple[Hashable, Hashable]] = set()
     for point in points:
         if not isinstance(point, (tuple, list)) or len(point) != 2:
             raise ValueError("each point must be an (x, y) pair")
@@ -28,86 +50,93 @@ def colorPoints(n: int, points: Sequence[tuple[Hashable, Hashable]]) -> list[str
             hash(key)
         except TypeError as error:
             raise ValueError("point coordinates must be hashable") from error
-        if key in seen_points:
+        if key in seen:
             raise ValueError("points must be distinct")
-        seen_points.add(key)
-        normalized.append((x, y))
+        seen.add(key)
+        edges.append((row_id.setdefault(y, len(row_id)), col_id.setdefault(x, len(col_id))))
 
-    if not normalized:
+    if n == 0:
         return []
 
-    # Vertices are tagged so equal x and y values remain different line nodes.
-    row_vertex = lambda y: ("row", y)
-    col_vertex = lambda x: ("col", x)
-    adjacency: dict[tuple[str, Hashable] | tuple[str, int], list[tuple[tuple[str, Hashable] | tuple[str, int], int]]] = defaultdict(list)
-    edges: list[tuple[tuple[str, Hashable], tuple[str, Hashable]] | None] = []
-    degree = defaultdict(int)
+    # Vertices 0..R-1 are rows, R..R+C-1 are columns.
+    num_rows = len(row_id)
+    num_vertices = num_rows + len(col_id)
+    adjacency: list[list[tuple[int, int]]] = [[] for _ in range(num_vertices)]
+    for index, (r, c) in enumerate(edges):
+        c += num_rows
+        edges[index] = (r, c)
+        adjacency[r].append((index, c))
+        adjacency[c].append((index, r))
 
-    for index, (x, y) in enumerate(normalized):
-        u, v = row_vertex(y), col_vertex(x)
-        edges.append((u, v))
-        adjacency[u].append((v, index))
-        adjacency[v].append((u, index))
-        degree[u] += 1
-        degree[v] += 1
+    # ---- initial coloring: greedy -------------------------------------------
+    black = [False] * n  # True = B = oriented row -> column
+    d = [0] * num_vertices  # outgoing - incoming
+    for index, (r, c) in enumerate(edges):
+        if d[r] <= d[c]:  # B raises d[row] and lowers d[col]
+            black[index] = True
+            d[r] += 1
+            d[c] -= 1
+        else:
+            d[r] -= 1
+            d[c] += 1
 
-    odd_vertices = [vertex for vertex, value in degree.items() if value % 2]
-    dummy = ("dummy", 0)
-    for offset, vertex in enumerate(odd_vertices):
-        edge_id = n + offset
-        edges.append(None)
-        adjacency[vertex].append((dummy, edge_id))
-        adjacency[dummy].append((vertex, edge_id))
+    def is_out(vertex: int, index: int) -> bool:
+        """Whether point ``index`` is oriented away from ``vertex``."""
+        return (vertex < num_rows) == black[index]
 
-    # Hierholzer's algorithm gives an edge order for an Euler circuit.
-    used = [False] * len(edges)
-    cursor = defaultdict(int)
-    circuit: list[int] = []
-    # If dummy edges are present, start that Euler circuit at the dummy node.
-    # An odd-length circuit can fail to alternate across its closing seam;
-    # placing the seam at the dummy keeps that possible imbalance off real lines.
-    starts = ([dummy] if dummy in adjacency else []) + [
-        vertex for vertex in adjacency if vertex != dummy
-    ]
-    for start in starts:
-        while cursor[start] < len(adjacency[start]):
-            if used[adjacency[start][cursor[start]][1]]:
-                cursor[start] += 1
-                continue
-            stack: list[tuple[tuple[str, Hashable] | tuple[str, int], int | None]] = [(start, None)]
-            local_edges: list[int] = []
-            while stack:
-                vertex, incoming = stack[-1]
-                while cursor[vertex] < len(adjacency[vertex]) and used[adjacency[vertex][cursor[vertex]][1]]:
-                    cursor[vertex] += 1
-                if cursor[vertex] == len(adjacency[vertex]):
-                    stack.pop()
-                    if incoming is not None:
-                        local_edges.append(incoming)
-                else:
-                    neighbor, edge_id = adjacency[vertex][cursor[vertex]]
-                    cursor[vertex] += 1
-                    if not used[edge_id]:
-                        used[edge_id] = True
-                        stack.append((neighbor, edge_id))
-            circuit.extend(reversed(local_edges))
+    # ---- iterative improvement ----------------------------------------------
+    pending = [v for v in range(num_vertices) if abs(d[v]) >= 2]
+    stamp = [0] * num_vertices  # BFS visit marks, reused via a counter
+    parent_edge = [0] * num_vertices
+    parent_vertex = [0] * num_vertices
+    round_number = 0
 
-    colors = [""] * n
-    for position, edge_id in enumerate(circuit):
-        if edge_id < n:
-            colors[edge_id] = "B" if position % 2 == 0 else "W"
-    return colors
+    while pending:
+        v = pending.pop()
+        if abs(d[v]) < 2:
+            continue
+        sign = 1 if d[v] > 0 else -1  # follow outgoing (+1) or incoming (-1) edges
+        round_number += 1
+        stamp[v] = round_number
+        queue = deque([v])
+        target = -1
+        while queue and target < 0:
+            u = queue.popleft()
+            for index, w in adjacency[u]:
+                if stamp[w] == round_number or is_out(u, index) != (sign > 0):
+                    continue
+                stamp[w] = round_number
+                parent_edge[w] = index
+                parent_vertex[w] = u
+                if sign * d[w] <= -1:
+                    target = w
+                    break
+                queue.append(w)
+        # The argument in the docstring guarantees a target exists.
+        assert target >= 0, "no improving path: invariant violated"
+
+        w = target
+        while w != v:
+            black[parent_edge[w]] = not black[parent_edge[w]]
+            w = parent_vertex[w]
+        d[v] -= 2 * sign
+        d[target] += 2 * sign
+        if abs(d[v]) >= 2:
+            pending.append(v)
+
+    return ["B" if b else "W" for b in black]
 
 
 def is_valid_coloring(points: Sequence[tuple[Hashable, Hashable]], colors: Sequence[str]) -> bool:
-    """Return whether colors has one B/W entry per point and balances all lines."""
+    """Return whether ``colors`` is a B/W list that balances every line."""
     if len(points) != len(colors) or any(color not in ("B", "W") for color in colors):
         return False
-    lines: dict[tuple[str, Hashable], list[str]] = defaultdict(list)
+    balance: dict[tuple[str, Hashable], int] = {}
     for (x, y), color in zip(points, colors):
-        lines[("row", y)].append(color)
-        lines[("col", x)].append(color)
-    return all(abs(line.count("B") - line.count("W")) <= 1 for line in lines.values())
+        step = 1 if color == "B" else -1
+        for line in (("row", y), ("col", x)):
+            balance[line] = balance.get(line, 0) + step
+    return all(abs(value) <= 1 for value in balance.values())
 
 
 if __name__ == "__main__":
