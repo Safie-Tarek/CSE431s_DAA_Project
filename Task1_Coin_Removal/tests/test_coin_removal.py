@@ -4,7 +4,7 @@ from functools import lru_cache
 from itertools import product
 import unittest
 
-from main import removeCoins, simulate_removals
+from Task1_Coin_Removal.main import parse_coins, removeCoins, simulate_removals
 
 
 def brute_force_possible(coins: list[str]) -> bool:
@@ -35,6 +35,24 @@ def brute_force_possible(coins: list[str]) -> bool:
 
 
 class CoinRemovalTests(unittest.TestCase):
+    def test_parse_supported_coin_row_formats(self) -> None:
+        examples = [
+            ("H T T H", ["H", "T", "T", "H"]),
+            ("H, T, T, H", ["H", "T", "T", "H"]),
+            ("HTTH", ["H", "T", "T", "H"]),
+            ("H, T H, T", ["H", "T", "H", "T"]),
+            ("  H  ,   T   H , T  ", ["H", "T", "H", "T"]),
+        ]
+        for row, expected in examples:
+            with self.subTest(row=row):
+                self.assertEqual(parse_coins(row), expected)
+
+    def test_parse_rejects_invalid_and_malformed_rows(self) -> None:
+        for row in ("H,X", "H,,T", ",HT", "HT,", "H T, ,T", "H-T"):
+            with self.subTest(row=row):
+                with self.assertRaises(ValueError):
+                    parse_coins(row)
+
     def assert_solution(self, coins: list[str], expected: bool) -> None:
         possible, order = removeCoins(len(coins), coins)
         self.assertEqual(possible, expected, coins)

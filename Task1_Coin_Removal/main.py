@@ -106,14 +106,14 @@ def simulate_removals(coins: list[str], order: list[int]) -> bool:
 
 
 def parse_coins(user_input: str) -> list[str]:
-    """Accept either spaced coins (H T H) or continuous input (HTH)."""
-    parts = user_input.upper().split()
-    if not parts:
+    """Accept coin letters with optional spaces and comma separators."""
+    compact_input = "".join(user_input.upper().split())
+    if not compact_input:
         return []
-    coins = list(parts[0]) if len(parts) == 1 else parts
-    if any(coin not in ("H", "T") for coin in coins):
-        raise ValueError("Enter only H or T, separated by spaces or written together.")
-    return coins
+    groups = compact_input.split(",")
+    if any(not group or any(coin not in ("H", "T") for coin in group) for group in groups):
+        raise ValueError("Enter only H or T, separated by spaces or commas, or written together.")
+    return list("".join(groups))
 
 
 def run_interactive() -> None:
