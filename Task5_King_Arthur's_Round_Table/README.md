@@ -1,6 +1,6 @@
 Test case 1 at n = 7:
 
-![img.png](img.png)
+![img_4.png](img_4.png)
 
 Test case 2 at n = 13:
 
